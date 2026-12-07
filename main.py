@@ -1,34 +1,66 @@
 from database import Base, engine, SessionLocal
 from config import BOT_TOKEN
-from core import start_message_core, switch_active_core
+from core import start_message_core, switch_active_core, broadcast_message_core, get_registered_user
 from telebot.types import Message
 import telebot
 
 bot = telebot.TeleBot(BOT_TOKEN) # type: ignore
 Base.metadata.create_all(engine)
 
-@bot.message_handler(commands=['start']) # type: ignore
-def start_message(message: Message):
+@bot.message_handler(commands=['start'])  # type: ignore
+def start_message(message: Message) -> None:
     with SessionLocal() as session:
-        chat = start_message_core(message=message, db=session)
+        existing_chat = get_registered_user(message=message, db=session)
 
-        if not chat:
-            bot.send_message(message.chat.id, 'Вы уже зарегистрированы')
-        else:
-            bot.send_message(message.chat.id, f'Вы успешно зарегистрированы {chat.name}')
+        if existing_chat:
+            bot.send_message(message.chat.id, f'Вы уже зарегистрированы, {existing_chat.name}!')
+            return
+
+        chat = start_message_core(message=message, db=session)
+        bot.send_message(message.chat.id, f'Вы успешно зарегистрированы, {chat.name}!')
+        bot.send_message(message.chat.id, f'Ваш статус сейчас не активен — ваши сообщения никто не видит.\n'
+                    'Чтобы это исправить, нажмите /switch')
+        return
 
 @bot.message_handler(commands=['switch']) # type: ignore
 def switch_active(message: Message):
     with SessionLocal() as session:
-        is_active = switch_active_core(message=message, db=session)
+        chat = get_registered_user(message=message, db=session)
 
-        if is_active is None:
-            bot.send_message(message.chat.id, f'Вы не зарегистрированы!')
+        if chat is None:
+            bot.reply_to(message, 'Вы не зарегистрированы!') #type: ignore 
+            return 
 
-        elif is_active:
-            bot.send_message(message.chat.id, 'Теперь ваши сообщение видят пользователи')
-        else:
-            bot.send_message(message.chat.id, 'Теперь ваши сообщение не видят пользователи')
+        if not chat.is_active:
+            switch_active_core(message=message, db=session)
+            bot.send_message(
+                message.chat.id, 
+                'Теперь ваши сообщения видят другие пользователи.\n'
+                'Чтобы скрыть их снова, нажмите /switch'
+            )            
+            return 
+
+        switch_active_core(message=message, db=session)
+        bot.send_message(
+            message.chat.id, 
+            'Теперь никто не видит ваши сообщения.\n'
+            'Чтобы это исправить, нажмите на /switch'
+        )
+        return 
+
+@bot.message_handler(func=lambda message: True)  #type: ignore
+def broadcast_message(message: Message):
+    with SessionLocal() as session:
+        chat = get_registered_user(message=message, db=session)
+        chats_id = broadcast_message_core(message=message, db=session)
+
+        if not chat:
+            bot.reply_to(message, 'Вы не зарегистрированы!') #type: ignore 
+            return    
+
+        if isinstance(chats_id, list):
+            for chat_id in chats_id:
+                bot.send_message(chat_id, f'{chat.name}: {message.text}')
 
 if __name__ == "__main__":
     print("bot запущен")

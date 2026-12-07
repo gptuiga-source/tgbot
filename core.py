@@ -5,22 +5,14 @@ from models import Chat
 
 
 
-def start_message_core(message: Message, db: Session) -> Chat | None:
+def start_message_core(message: Message, db: Session) -> Chat:
+    chat = get_registered_user(message=message, db=db)
 
-    chat_id = message.chat.id
+    if chat:
+        return chat
 
-    if db.scalar(select(Chat).where(Chat.chat_id==chat_id)):
-        return None
-
-
-    if message.from_user is not None:
-        name = message.from_user.first_name
-    else:
-        name = "Неизвестный"
-
-
-
-    chat = Chat(chat_id=chat_id, name=name)
+    name = message.from_user.first_name if message.from_user else "Аноним"
+    chat = Chat(chat_id=message.chat.id, name=name)
 
     db.add(chat)
     db.commit()
@@ -28,9 +20,9 @@ def start_message_core(message: Message, db: Session) -> Chat | None:
 
     return chat
 
+
 def switch_active_core(message: Message, db: Session) -> bool | None:
-    chat_id = message.chat.id
-    chat = db.scalar(select(Chat).where(Chat.chat_id == chat_id))
+    chat = get_registered_user(message=message, db=db)
 
     if not chat:
         return None
@@ -40,3 +32,26 @@ def switch_active_core(message: Message, db: Session) -> bool | None:
     db.commit()
 
     return chat.is_active
+
+def broadcast_message_core(message: Message, db: Session) -> list[int] | bool | None:
+    chat = get_registered_user(message=message, db=db)
+
+    if not chat: # если исполнитель не найден
+        return None
+
+    if not chat.is_active: # если is_active = False
+        return False
+
+    # Собирает список всех chat_id пользователей, кроме текущего
+    chats = db.scalars(select(Chat.chat_id).where(Chat.chat_id != chat.chat_id)).all()
+    return list(chats)
+
+    
+def get_registered_user(message: Message, db: Session) -> Chat | None:
+    query = select(Chat).where(Chat.chat_id == message.chat.id)
+    chat = db.scalar(query)
+
+    if chat:
+        return chat
+    
+    return None 
