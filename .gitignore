@@ -1,0 +1,25 @@
+# Виртуальное окружение
+.venv/
+venv/
+env/
+
+# Секреты и токены (никогда не загружайте на GitHub!)
+.env
+
+# База данных SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# Кэш и служебные файлы Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Настройки редакторов (VS Code, PyCharm)
+.vscode/
+.idea/
+
+# Логи и временные файлы
+*.log
+.DS_Store
