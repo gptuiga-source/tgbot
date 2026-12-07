@@ -55,3 +55,5 @@ def get_registered_user(message: Message, db: Session) -> Chat | None:
         return chat
     
     return None 
+
+

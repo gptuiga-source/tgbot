@@ -1,7 +1,7 @@
 from database import Base, engine, SessionLocal
 from config import BOT_TOKEN
 from core import start_message_core, switch_active_core, broadcast_message_core, get_registered_user
-from telebot.types import Message
+from telebot.types import Message, BotCommand
 import telebot
 
 bot = telebot.TeleBot(BOT_TOKEN) # type: ignore
@@ -63,5 +63,10 @@ def broadcast_message(message: Message):
                 bot.send_message(chat_id, f'{chat.name}: {message.text}')
 
 if __name__ == "__main__":
+    bot.set_my_commands([
+        BotCommand("start", "Регистрация и проверка статуса"),
+        BotCommand("switch", "Включить или выключить видимость сообщений")
+    ])
+
     print("bot запущен")
     bot.infinity_polling()  # type: ignore
